@@ -1,0 +1,172 @@
+# BlueFox NX1 — TrebleDroid GSI UI fixes (Magisk module)
+
+Reproducible, reboot-proof fixes for the **BlueFox NX1 (MediaTek Helio G85 / MT6768, 540×1168, density 269)** running an
+Android 17 TrebleDroid-based GSI (tested: EvoX). Everything is delivered as **one Magisk module** that installs
+three *preinstalled static RROs* into `/system/product/overlay` plus a small boot script.
+
+| Area | Problem on stock GSI | Fix |
+|---|---|---|
+| Display cutout | GSI has no cutout for the NX1's pill punch hole → status bar icons hidden behind it | framework-res overlay: real pill-shaped `config_mainBuiltInDisplayCutout` |
+| Status bar | clock touches the rounded corner | `statusbar_extra_padding_start = 14` |
+| Shade header (pulled-down status bar) | taller than the normal status bar, icons misaligned | SystemUI overlay: header heights = 56dp |
+| Expanded Quick Settings | big clock sits behind the punch hole | SystemUI overlay: clock pushed below the pill, 25dp side padding |
+| Lockscreen | lock icon small | SystemUI overlay: `lock_icon_padding` |
+| Pixel Launcher | At a Glance tiny | Launcher overlay: larger smartspace text/icon |
+| Private Compute Services | "keeps stopping" loop | disable `AstreaGrpcService` (needs AVF, which MT6768 lacks) |
+| surfaceflinger | ~137 log lines/s, 25–50 % of one CPU core spent logging | `log.tag.surfaceflinger=S` |
+
+> Display density stays **269** (stock). Nothing here changes density or font scale.
+
+---
+
+## 1. Prerequisites
+
+* Bootloader unlocked, GSI flashed and booting.
+* PC: Windows with platform-tools (`adb`, `fastboot`) and Python 3 + `pip install pycryptodome`.
+  No WSL, no Android SDK/aapt2 needed — the APKs are built by a pure-Python builder (`build_rro.py`).
+* A backup of the stock `init_boot_a` partition (required for Magisk patching and recovery).
+
+### Windows USB notes (only if you hit them)
+* **adb does not see the phone although Windows does** → use the libusb backend:
+  ```powershell
+  $env:ADB_LIBUSB='1'; adb kill-server; adb start-server
+  ```
+* **fastboot does not see the bootloader (VID_0E8D&PID_201C)** while a libusb/WinUSB driver is bound: the device
+  interface GUID must be the Android one. In an admin PowerShell, set `DeviceInterfaceGUIDs` of that device's
+  `Device Parameters` registry key to `{F72FE0D4-CBCB-407D-8814-9ED673D0DD6B}` and replug.
+* Random adb drops: disable USB selective suspend (`powercfg`, Power Options → USB settings).
+
+## 2. Root with Magisk (v31.1)
+
+On-device `system` cannot be remounted rw on this GSI (`shared_blocks` ext4, no `remount`), so the overlays are
+injected by Magisk's systemless mount.
+
+1. Install `Magisk-v31.1.apk` (GitHub topjohnwu/Magisk release).
+2. Patch the **stock `init_boot_a`** image in the Magisk app (*Install → Select and Patch a File*) and pull the result.
+3. Flash and reboot:
+   ```powershell
+   adb reboot bootloader
+   fastboot flash init_boot_a magisk_patched-XXXX.img
+   fastboot reboot
+   ```
+4. Open Magisk once; let it do its extra setup reboot.
+5. Grant **Shell** superuser in Magisk (needed for the `su` commands below). Magisk's `su` lives at
+   `/debug_ramdisk/su` on this GSI.
+
+## 3. Build
+
+```powershell
+cd overlay_extract
+powershell -ExecutionPolicy Bypass -File .\build_all.ps1          # uses "python" on PATH
+```
+Produces `NX1FrameworkOverlay.apk`, `NX1SystemUIOverlay.apk`, `NX1LauncherOverlay.apk` and **`nx1_ui_overlays.zip`**.
+The first run creates a signing key `rro_key.pem` (any key works; preinstalled overlays don't need platform signing).
+
+## 4. Install
+
+```powershell
+adb push nx1_ui_overlays.zip /data/local/tmp/
+adb shell "/debug_ramdisk/su -c 'magisk --install-module /data/local/tmp/nx1_ui_overlays.zip'"
+adb reboot
+```
+(Or install the zip from the Magisk app → Modules.)
+
+### Verify after boot
+```powershell
+adb shell "cmd overlay list | grep nx1"        # all three must show [x]
+adb shell settings get system statusbar_extra_padding_start   # 14
+adb shell wm density                                          # 269
+adb shell getprop log.tag.surfaceflinger                      # S
+```
+
+### Uninstall
+Magisk app → Modules → remove *NX1 UI overlays*, reboot. To undo the boot-script side effects:
+`settings delete system statusbar_extra_padding_start`,
+`pm enable com.google.android.as.oss/com.google.android.apps.miphone.astrea.grpc.AstreaGrpcService`.
+
+---
+
+## 5. What exactly is changed and why
+
+### 5.1 Display cutout (`NX1FrameworkOverlay`, target `android`)
+```
+config_mainBuiltInDisplayCutout =
+  M -80,18 L 80,18 A 38,38 0 0 1 80,94 L -80,94 A 38,38 0 0 1 -80,18 Z
+```
+Measured from a photo of the panel: pill ≈ 231 px wide, y ≈ 19–94 px on the 540×1168 screen.
+The path is in pixels relative to the top-center: total width ±118 px (straight part ±80 + radius 38), y 18–94.
+The status bar height follows the cutout bottom → 94 px = 56 dp at density 269, so the clock and icons sit
+beside the pill at pill height. The GSI's emulated `cutout.emulation.hole` overlay is disabled by the boot script so
+it doesn't fight this one.
+
+### 5.2 SystemUI (`NX1SystemUIOverlay`, target `com.android.systemui`)
+| Resource | Value | Effect |
+|---|---|---|
+| `qs_header_height`, `qs_header_row_min_height`, `shade_header_system_icons_height`, `large_screen_shade_header_min_height` | 56dp | pulled-down header = same height as the normal status bar (94 px) |
+| `qqs_layout_margin_top` | 44dp | Quick-quick-settings start below the header |
+| `qs_panel_padding_top` | 108dp | expanded QS: big clock lands **below** the pill (y ≈ 110–165 px) |
+| `qs_panel_padding` | 25dp | left/right padding of the shade header (clock x ≈ 42 px) |
+| `lock_icon_padding` | 30px | lockscreen lock icon |
+
+Do **not** use `statusbar_extra_padding_top` — it shrinks the status-bar clock. The boot script deletes it.
+
+### 5.3 Pixel Launcher (`NX1LauncherOverlay`, target `com.google.android.apps.nexuslauncher`)
+| Resource | Stock | New |
+|---|---|---|
+| `enhanced_smartspace_text_size_title` | 18sp | 30sp |
+| `enhanced_smartspace_text_size_small` | 14sp | 22sp |
+| `enhanced_smartspace_icon_size` | 20dp | 32dp |
+
+The launcher scales the workspace (and At a Glance with it) to ~72 % on this small 321×695 dp screen, hence the
+large values.
+
+### 5.4 Boot script (`service.sh`)
+```sh
+setprop log.tag.surfaceflinger S
+until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
+settings put system statusbar_extra_padding_start 14
+settings delete system statusbar_extra_padding_top
+cmd overlay disable com.android.internal.display.cutout.emulation.hole
+pm disable com.google.android.as.oss/com.google.android.apps.miphone.astrea.grpc.AstreaGrpcService
+```
+* **Private Compute Services** (`com.google.android.as.oss`): `AstreaGrpcService` crashes with
+  `NoClassDefFoundError: android.system.virtualmachine.VirtualMachineDescriptor` — the MT6768 has no AVF/pKVM.
+  Only that one service is disabled; the rest of the app keeps working.
+* **surfaceflinger log flood**: the Android 17 surfaceflinger and the vendor Mali GLES driver ask the
+  Android 15-era vendor gralloc mapper (`/vendor/lib64/hw/mapper.mediatek.so`) for buffer metadata types it does not
+  know (callers: `libGLES_mali.so`, `ScreenCaptureOutput::generateLuts`, `Layer::gatherBufferInfo`). It answers
+  `UNSUPPORTED` and logs `Failed to get metadata. Mapper error: 7` ~137×/s. Measured surfaceflinger CPU:
+  58–87 % of one core with the log, ~33 % without. The calls themselves cannot be removed without rebuilding the
+  GSI or the vendor; muting the tag removes the formatting/logging cost. Side effect: other surfaceflinger logs are
+  hidden too — `setprop log.tag.surfaceflinger ""` to debug.
+
+---
+
+## 6. How the overlays work (for porting to other devices)
+
+* **Why not a normal overlay app?** SystemUI/framework declare no `<overlayable>`, so an RRO installed in `/data` is
+  rejected unless platform-signed. Overlays **preinstalled** on `/product/overlay` are trusted regardless of
+  signature — Magisk mounts them there systemlessly.
+* **Why `isStatic="true"`?** Static preinstalled overlays are enabled automatically at every boot and can't be
+  toggled off by accident. Without it they show up disabled after reboot.
+* **Why not `cmd overlay fabricate`?** Fabricated overlays only accept data types 16–31 (no dimensions) and are lost
+  on reboot.
+* `build_rro.py` writes a minimal APK by hand: binary `AndroidManifest.xml`
+  (`<overlay targetPackage=… priority=10 isStatic=true>`), a `resources.arsc` with `dimen`/`string` entries
+  (stored, 4-byte aligned) and an APK Signature Scheme v2 block.
+  Usage: `python build_rro.py out.apk <target.pkg> <overlay.pkg> dimen/NAME=12dp string/NAME=text ...`
+* Finding resource names: `python dimens.py <app.apk> <regex>` lists dimens of an APK;
+  `python axml_dump.py <app.apk> res/layout/x.xml` dumps compiled XML with resolved names.
+
+### Known limits
+* **Pixel Launcher app icon size / label size can't be changed by an RRO.** They come from the responsive spec
+  `res/xml/spec_handheld_workspace_cell_4_col.xml`. Replacing that XML via an overlay crashes the launcher
+  (`Invalid CellSpec found` — custom attribute IDs in an overlay XML don't resolve, every value reads as 0), and
+  overriding the referenced `@dimen/iconSize60dp` has no visible effect.
+* Calls/VoLTE/IMS are carrier/vendor territory and not touched here.
+
+## 7. Tips when driving the device over adb
+* After `adb root`, adbd runs as `u:r:su:s0` and `cmd`/`settings`/`pm` fail with *Failed transaction*
+  (SELinux denies fd use). Run `adb unroot` first; use `/debug_ramdisk/su -c` for root-only actions.
+* PowerShell mangles `$(...)`, `[`, `{` inside `adb shell "..."`. Push a `.sh` file and run it
+  (`sed -i 's/\r$//'` first to strip CRLF).
