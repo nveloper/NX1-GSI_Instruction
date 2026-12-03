@@ -12,6 +12,7 @@ three *preinstalled static RROs* into `/system/product/overlay` plus a small boo
 | Expanded Quick Settings | big clock sits behind the punch hole | SystemUI overlay: clock pushed below the pill, 25dp side padding |
 | Lockscreen | lock icon small | SystemUI overlay: `lock_icon_padding` |
 | Pixel Launcher | At a Glance tiny | Launcher overlay: larger smartspace text/icon |
+| Pixel Launcher grid | "Medium" is always 4×6 → icons squeezed to 81 px, labels 15 px | separate module: launcher APK patched to 4×5 (icons 99 px, labels 22 px) |
 | Private Compute Services | "keeps stopping" loop | disable `AstreaGrpcService` (needs AVF, which MT6768 lacks) |
 | surfaceflinger | ~137 log lines/s, 25–50 % of one CPU core spent logging | `log.tag.surfaceflinger=S` |
 
@@ -120,7 +121,21 @@ Do **not** use `statusbar_extra_padding_top` — it shrinks the status-bar clock
 The launcher scales the workspace (and At a Glance with it) to ~72 % on this small 321×695 dp screen, hence the
 large values.
 
-### 5.4 Boot script (`service.sh`)
+### 5.4 Pixel Launcher 4×5 grid (separate module `nx1_launcher_grid`)
+**Why 4×6 is forced:** the launcher (`GridOption$Companion`) keeps every `<GridSize>` of `res/xml/spec_row_count_4_col.xml` whose `minDeviceWidthPx`/`minDeviceHeightPx` fit the display and then takes the one with the most columns, then rows. In this build all three entries (4×4, 4×5, 4×6) have thresholds `0`, so 4×6 wins on every phone. With 6 rows a cell is only 104 px tall on this screen and the launcher shrinks icons to 81 px.
+
+**Fix:** `patch_launcher_grid.py` sets `minDeviceHeightPx` of the 4×6 entry to 999999 inside the launcher's own APK (an RRO can't do it: overlaid launcher XML crashes it with `Invalid CellSpec found`), drops the old signature, zip-aligns stored entries and re-signs with APK Signature Scheme v2. The module puts it back at the **same path** (`/system/system_ext/priv-app/NexusLauncherRelease/`), so the package stays the system home + QuickStep provider.
+```powershell
+adb pull /system/system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk nl.apk
+python patch_launcher_grid.py nl.apk NexusLauncherRelease.apk 5
+powershell -ExecutionPolicy Bypass -File .\make_launcher_module.ps1     # -> nx1_launcher_grid.zip
+adb push nx1_launcher_grid.zip /data/local/tmp/
+adb shell "/debug_ramdisk/su -c 'magisk --install-module /data/local/tmp/nx1_launcher_grid.zip'"
+adb reboot
+```
+Verified after reboot: package accepted with the new signature (data kept), `TouchInteractionService` (QuickStep) running, no crashes, At a Glance working, `inv.numRows: 5`, cell 131 px, icon 99 px, label 22 px. The patched APK is Google's binary — build it from your own device, don't redistribute it. To revert: remove the *NX1 Pixel Launcher 4x5 grid* module and reboot.
+
+### 5.5 Boot script (`service.sh`)
 ```sh
 setprop log.tag.surfaceflinger S
 until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done
@@ -159,10 +174,8 @@ pm disable com.google.android.as.oss/com.google.android.apps.miphone.astrea.grpc
   `python axml_dump.py <app.apk> res/layout/x.xml` dumps compiled XML with resolved names.
 
 ### Known limits
-* **Pixel Launcher app icon size / label size can't be changed by an RRO.** They come from the responsive spec
-  `res/xml/spec_handheld_workspace_cell_4_col.xml`. Replacing that XML via an overlay crashes the launcher
-  (`Invalid CellSpec found` — custom attribute IDs in an overlay XML don't resolve, every value reads as 0), and
-  overriding the referenced `@dimen/iconSize60dp` has no visible effect.
+* **Launcher XML can't be overlaid.** Replacing a Pixel Launcher XML (e.g. `spec_handheld_workspace_cell_4_col.xml`) via an RRO crashes it (`Invalid CellSpec found` — custom attribute IDs in an overlay XML don't resolve, every value reads as 0). Icon size is limited by cell height anyway; the real fix is fewer rows (§5.4).
+* Raising display density does not help the launcher: rows stay 6 and icons get smaller (tested at 300).
 * Calls/VoLTE/IMS are carrier/vendor territory and not touched here.
 
 ## 7. Tips when driving the device over adb

@@ -22,3 +22,10 @@ Set-Location (Split-Path -Parent $MyInvocation.MyCommand.Path)
 
 # 4) pack the Magisk module
 & powershell -ExecutionPolicy Bypass -File .\make_module.ps1
+
+# 5) optional: Pixel Launcher with Medium grid = 4x5 (separate module).
+#    Needs the device's stock launcher:  adb pull /system/system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk nl.apk
+if (Test-Path nl.apk) {
+  & $Python patch_launcher_grid.py nl.apk NexusLauncherRelease.apk 5
+  & powershell -ExecutionPolicy Bypass -File .\make_launcher_module.ps1
+}
