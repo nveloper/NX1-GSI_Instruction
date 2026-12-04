@@ -3,3 +3,6 @@ module/
 *.apk
 module_launcher/
 nx1_launcher_grid.zip
+*.apkm
+*.img
+wx/

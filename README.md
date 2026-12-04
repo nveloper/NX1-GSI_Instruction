@@ -22,7 +22,7 @@ three *preinstalled static RROs* into `/system/product/overlay` plus a small boo
 
 ## 1. Prerequisites
 
-* Bootloader unlocked, GSI flashed and booting.
+* **Bootloader unlocked**, GSI flashed and booting. Everything here needs root and the GSI (§5.6 Pixel Weather could at most work on stock firmware if it declares `com.google.android.feature.PIXEL_EXPERIENCE` — untested); on a stock, locked NX1 none of the overlays, the launcher patch or the boot script can be applied (unprivileged RROs are rejected, `/system` is verified, Magisk needs a patched `init_boot`). Unlocking wipes the phone.
 * PC: Windows with platform-tools (`adb`, `fastboot`) and Python 3 + `pip install pycryptodome`.
   No WSL, no Android SDK/aapt2 needed — the APKs are built by a pure-Python builder (`build_rro.py`).
 * A backup of the stock `init_boot_a` partition (required for Magisk patching and recovery).
@@ -57,7 +57,6 @@ injected by Magisk's systemless mount.
 ## 3. Build
 
 ```powershell
-cd overlay_extract
 powershell -ExecutionPolicy Bypass -File .\build_all.ps1          # uses "python" on PATH
 ```
 Produces `NX1FrameworkOverlay.apk`, `NX1SystemUIOverlay.apk`, `NX1LauncherOverlay.apk` and **`nx1_ui_overlays.zip`**.
@@ -154,6 +153,33 @@ pm disable com.google.android.as.oss/com.google.android.apps.miphone.astrea.grpc
   58–87 % of one core with the log, ~33 % without. The calls themselves cannot be removed without rebuilding the
   GSI or the vendor; muting the tag removes the formatting/logging cost. Side effect: other surfaceflinger logs are
   hidden too — `setprop log.tag.surfaceflinger ""` to debug.
+
+### 5.6 Pixel Weather (`com.google.android.apps.weather`)
+The GSI ships only `default-permissions_pixelweather.xml`, not the app. It can arrive through Play during setup and later disappear; Play then refuses to reinstall it ("Your device isn't compatible") because it gates by device model, even though the GSI declares `com.google.android.feature.PIXEL_EXPERIENCE`, so the app itself runs fine.
+
+1. Download the arm64 bundle (`.apkm`) from APKMirror: *Pixel Weather → (arm64-v8a) (Android 15+) → Download APK Bundle*.
+2. Verify the signer before installing — every inner APK must carry the same certificate as the one APKMirror lists (tested release 1.1.20261012.1003342600: SHA-256 `7751c458da05ba9100ad73926e3e50aae3ca63183c6aaeb21d225883439f8aa1`):
+   ```powershell
+   python apkcert.py pixel_weather.apkm
+   ```
+3. Install the splits, recording Play as installer:
+   ```powershell
+   Expand-Archive pixel_weather.apkm wx
+   adb install-multiple -r -i com.android.vending (Get-ChildItem wx -Filter *.apk).FullName
+   ```
+It is a normal user app (survives reboots). Play auto-update is unlikely while Play reports the device incompatible — repeat the steps for new versions.
+
+### 5.7 Battery findings and optional tweaks
+Measured over 18 h on battery (1 h 48 m screen-on): 922 mAh of 3178 mAh. Screen-on ≈ 350 mAh/h, screen-off ≈ 17.5 mAh/h (0.55 %/h) with 83 % of screen-off time in deep Doze. CPU 45 °C, battery 33 °C, no crashes.
+`dumpsys batterystats --charged` showed three avoidable drains:
+
+| Source | Finding | Action |
+|---|---|---|
+| SystemUI `AudioIn` wakelock | EvoX "Now Playing" (`HybridMusicEngine`) records the mic 6 s at a time, also with the screen off | `adb shell settings put system now_playing_enabled 0` (re-enable in EvoX settings) |
+| `com.android.devicelockcontroller` | financed-device check-in job runs into its 10-min timeout | package is *protected* (`pm disable-user` / component disable refused); `cmd appops set com.android.devicelockcontroller RUN_ANY_IN_BACKGROUND ignore` is the most that's allowed, effect uncertain (app is standby-EXEMPTED); impact is small (~20 min awake / 18 h) |
+| `wlan0` wakeups (~3/min screen-off) | APF works (`mcast: DROP`), no VPN; remaining wakeups are unicast traffic | left as is |
+
+The constant load average of ~16 comes from MediaTek Wi-Fi kernel threads (`hif_thread`, `main_thread`) counted in uninterruptible sleep; CPU is ~78 % idle, so it does not cost battery.
 
 ---
 
