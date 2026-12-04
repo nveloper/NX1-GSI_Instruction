@@ -1,8 +1,8 @@
 rro_key.pem
-module/
 *.apk
-module_launcher/
-nx1_launcher_grid.zip
 *.apkm
+*.zip
 *.img
+module/
+module_launcher/
 wx/
