@@ -1,5 +1,7 @@
 # BlueFox NX1 — TrebleDroid GSI UI fixes (Magisk module)
 
+> Installing the GSI first: [INSTALL.md](INSTALL.md) (English) · [INSTALL.ko.md](INSTALL.ko.md) (한국어)
+
 Reproducible, reboot-proof fixes for the **BlueFox NX1 (MediaTek Helio G85 / MT6768, 540×1168, density 269)** running an
 Android 17 TrebleDroid-based GSI (tested: EvoX). Everything is delivered as **one Magisk module** that installs
 three *preinstalled static RROs* into `/system/product/overlay` plus a small boot script.
@@ -205,13 +207,13 @@ chmod 755 /data/adb/post-fs-data.d/nx1_integrity.sh
 Reboot. Add an app to the DenyList the same way if it refuses to run on a rooted phone.
 The GSI exposes `ro.debuggable=1` although it is a `user` build, and it already reports `verifiedbootstate=green` and `flash.locked=1`.
 
-**Play Integrity: BASIC, DEVICE and STRONG all fail on this unit, and modules cannot fix it.**
-The verdict is not "fail" but *UNEVALUATED* everywhere (`deviceAttributes: {}`): the TEE has no attestation key.
+**Play Integrity: BASIC passes only through the GSI's own built-in integrity option; DEVICE and STRONG fail, and modules cannot fix any of it.**
+Enable the ROM's Play Integrity option (EvoX settings) to pass BASIC. Without it the verdict is *UNEVALUATED* everywhere (`deviceAttributes: {}`). DEVICE and STRONG stay out of reach because the TEE has no attestation key.
 - TrustKernel KeyMint3 logs `ensure_keybox failed` on every attestation (`ATTESTATION_KEYS_NOT_PROVISIONED`, -74).
 - The device uses Remote Key Provisioning. The GSI ships it disabled and with no server endpoint. Turning it on (`device_config put remote_key_provisioning_native enable_rkpd true`, `resetprop remote_provisioning.hostname remoteprovisioning.googleapis.com`) reaches Google, but the TEE refuses to build the CSR: `Device not authorized to make request TA call` (`vendor.trustkernel.rkp.uploaded=false`).
 - Tried without effect: PlayIntegrityFork v19 (Pixel canary fingerprint, also with first API 32, `spoofProvider`, `spoofVendingSdk`) and TrickyStore 1.4.1 with its default AOSP software keybox. A leaked keybox is the only remaining route and is not covered here.
 
-Consequence: apps that require Play Integrity refuse to work. One example is the Claude app, which reports that it was "not installed from Play" even though the installer is Play. Whether the TEE key was lost during unlocking or never existed on this unit is not known; a backup of the stock TEE-related partitions would be needed to tell.
+Consequence: apps that require DEVICE or STRONG integrity refuse to work. One example is the Claude app, which reports that it was "not installed from Play" even though the installer is Play. Whether the TEE key was lost during unlocking or never existed on this unit is not known; a backup of the stock TEE-related partitions would be needed to tell.
 
 ---
 
