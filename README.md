@@ -181,6 +181,38 @@ Measured over 18 h on battery (1 h 48 m screen-on): 922 mAh of 3178 mAh. Screen-
 
 The constant load average of ~16 comes from MediaTek Wi-Fi kernel threads (`hif_thread`, `main_thread`) counted in uninterruptible sleep; CPU is ~78 % idle, so it does not cost battery.
 
+The appops setting is **reset on every reboot**. Make it stick with a Magisk boot script:
+```sh
+# as root (adb shell /debug_ramdisk/su), written with LF line endings
+mkdir -p /data/adb/service.d
+printf '#!/system/bin/sh\nuntil [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 5; done\nsleep 20\ncmd appops set com.android.devicelockcontroller RUN_ANY_IN_BACKGROUND ignore\n' > /data/adb/service.d/nx1_devicelock.sh
+chmod 755 /data/adb/service.d/nx1_devicelock.sh
+```
+
+### 5.8 Root hiding and Play Integrity
+Root hiding for apps that do their own root detection (many banking apps):
+```sh
+# as root
+magisk --sqlite "REPLACE INTO settings (key,value) VALUES('zygisk',1)"
+magisk --sqlite "REPLACE INTO settings (key,value) VALUES('denylist',1)"
+magisk --sqlite "REPLACE INTO denylist (package_name,process) VALUES('com.google.android.gms','com.google.android.gms')"
+magisk --sqlite "REPLACE INTO denylist (package_name,process) VALUES('com.google.android.gms','com.google.android.gms.unstable')"
+magisk --sqlite "REPLACE INTO denylist (package_name,process) VALUES('com.android.vending','com.android.vending')"
+mkdir -p /data/adb/post-fs-data.d
+printf '#!/system/bin/sh\nresetprop -n ro.debuggable 0\n' > /data/adb/post-fs-data.d/nx1_integrity.sh
+chmod 755 /data/adb/post-fs-data.d/nx1_integrity.sh
+```
+Reboot. Add an app to the DenyList the same way if it refuses to run on a rooted phone.
+The GSI exposes `ro.debuggable=1` although it is a `user` build, and it already reports `verifiedbootstate=green` and `flash.locked=1`.
+
+**Play Integrity: BASIC, DEVICE and STRONG all fail on this unit, and modules cannot fix it.**
+The verdict is not "fail" but *UNEVALUATED* everywhere (`deviceAttributes: {}`): the TEE has no attestation key.
+- TrustKernel KeyMint3 logs `ensure_keybox failed` on every attestation (`ATTESTATION_KEYS_NOT_PROVISIONED`, -74).
+- The device uses Remote Key Provisioning. The GSI ships it disabled and with no server endpoint. Turning it on (`device_config put remote_key_provisioning_native enable_rkpd true`, `resetprop remote_provisioning.hostname remoteprovisioning.googleapis.com`) reaches Google, but the TEE refuses to build the CSR: `Device not authorized to make request TA call` (`vendor.trustkernel.rkp.uploaded=false`).
+- Tried without effect: PlayIntegrityFork v19 (Pixel canary fingerprint, also with first API 32, `spoofProvider`, `spoofVendingSdk`) and TrickyStore 1.4.1 with its default AOSP software keybox. A leaked keybox is the only remaining route and is not covered here.
+
+Consequence: apps that require Play Integrity refuse to work. One example is the Claude app, which reports that it was "not installed from Play" even though the installer is Play. Whether the TEE key was lost during unlocking or never existed on this unit is not known; a backup of the stock TEE-related partitions would be needed to tell.
+
 ---
 
 ## 6. How the overlays work (for porting to other devices)
