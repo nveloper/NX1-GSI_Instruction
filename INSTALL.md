@@ -3,7 +3,7 @@
 **English** | [한국어](INSTALL.ko.md)
 
 Step-by-step guide, reproduced on two NX1 units (US `B1USA` and EU `EEA` firmware) in December 2026.
-After this guide, apply the UI fixes in [README.md](README.md).
+After this guide, apply the UI fixes in [UI_FIXES.md](UI_FIXES.md).
 
 > **Read first**
 > * Unlocking **wipes all data** on the phone.
@@ -128,7 +128,7 @@ bootloader is unlocked.
 
 ## 7. UI fixes
 
-Build and install the Magisk modules from [README.md](README.md): punch-hole cutout, status bar and shade header,
+Build and install the Magisk modules from [UI_FIXES.md](UI_FIXES.md): punch-hole cutout, status bar and shade header,
 4×5 launcher grid, Private Compute Services crash, surfaceflinger log flood, Pixel Weather, battery tweaks.
 
 ## 8. Calls (VoLTE) on LG U+ (Korea)
@@ -157,10 +157,10 @@ framework live in `system`/`system_ext` and are replaced by the GSI. The vendor 
 
 | Area | Status |
 |---|---|
-| Play Integrity | **BASIC passes** when enabled with the GSI's own built-in Play Integrity option (EvoX settings). **DEVICE and STRONG fail**: the TEE (TrustKernel KeyMint) has no attestation key (`ensure_keybox failed`, -74) and refuses remote key provisioning. Modules (PlayIntegrityFork, TrickyStore) do not work. Details: README §5.8 |
+| Play Integrity | **BASIC passes** when enabled with the GSI's own built-in Play Integrity option (EvoX settings). **DEVICE and STRONG fail**: the TEE (TrustKernel KeyMint) has no attestation key (`ensure_keybox failed`, -74) and refuses remote key provisioning. Modules (PlayIntegrityFork, TrickyStore) do not work. Details: UI_FIXES §5.8 |
 | Lost stock apps | MediaTek camera (GSI camera works through the vendor HAL), FM, Engineer Mode, scheduled power on/off, IR remote app, MiraVision, DuraSpeed |
 | GPS | MediaTek LPPe/assistance services are gone; first fix may be slower |
-| Battery | no problem: 0.55 %/h screen off, 83 % in deep Doze (README §5.7) |
+| Battery | no problem: 0.55 %/h screen off, 83 % in deep Doze (UI_FIXES §5.7) |
 | DSU | not available on this firmware; test GSIs by flashing |
 
 ## 10. Going back to stock

@@ -3,7 +3,7 @@
 [English](INSTALL.md) | **한국어**
 
 2026년 12월, NX1 두 대(미국판 `B1USA`, 유럽판 `EEA`)에서 진행한 과정이다.
-설치를 마친 뒤 [README](README.ko.md)의 UI 수정을 적용한다.
+설치를 마친 뒤 [UI 수정 가이드](UI_FIXES.ko.md)를 적용한다.
 
 > **주의**
 > - 언락하면 **모든 데이터가 초기화**된다.
@@ -179,7 +179,7 @@ fastboot reboot
 
 ## 7. UI 수정
 
-[README](README.ko.md)의 Magisk 모듈을 빌드해 설치한다.
+[UI 수정 가이드](UI_FIXES.ko.md)의 Magisk 모듈을 빌드해 설치한다.
 
 포함 항목:
 
@@ -236,10 +236,10 @@ vendor의 IMS 데몬은 남는다.
 
 | 항목 | 상태 |
 |---|---|
-| Play Integrity | **BASIC 통과**: 롬 내장 Play Integrity 기능(EvoX 설정) 사용 시<br>**DEVICE·STRONG 실패**: TEE(TrustKernel KeyMint)에 증명 키 없음 (`ensure_keybox failed`, -74), 원격 키 프로비저닝 거부<br>모듈(PlayIntegrityFork, TrickyStore) 효과 없음<br>상세: [README 5.8](README.ko.md#58-루팅-숨김과-play-integrity) |
+| Play Integrity | **BASIC 통과**: 롬 내장 Play Integrity 기능(EvoX 설정) 사용 시<br>**DEVICE·STRONG 실패**: TEE(TrustKernel KeyMint)에 증명 키 없음 (`ensure_keybox failed`, -74), 원격 키 프로비저닝 거부<br>모듈(PlayIntegrityFork, TrickyStore) 효과 없음<br>상세: [UI 수정 가이드 5.8](UI_FIXES.ko.md#58-루팅-숨김과-play-integrity) |
 | 빠지는 순정 앱 | MediaTek 카메라 (GSI 카메라는 vendor HAL로 동작)<br>FM 라디오, 엔지니어 모드, 예약 전원 켜기/끄기<br>IR 리모컨 앱, MiraVision, DuraSpeed |
 | GPS | MediaTek LPPe 등 위치 보조 서비스 없음<br>첫 측위 지연 가능 |
-| 배터리 | 문제없음<br>화면 꺼짐 시 시간당 0.55%, deep Doze 83%<br>상세: [README 5.7](README.ko.md#57-배터리) |
+| 배터리 | 문제없음<br>화면 꺼짐 시 시간당 0.55%, deep Doze 83%<br>상세: [UI 수정 가이드 5.7](UI_FIXES.ko.md#57-배터리) |
 | DSU | 사용 불가<br>GSI 테스트는 직접 플래시 |
 
 ## 10. 순정 복구
