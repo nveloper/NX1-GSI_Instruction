@@ -7,8 +7,8 @@ After this guide, apply the UI fixes in [UI_FIXES.md](UI_FIXES.md).
 
 > **Read first**
 > * Unlocking **wipes all data** on the phone.
-> * There is **no public stock firmware** for the NX1 (the vendor sends it on request). Once `super` is overwritten
->   you can only go back with your own backup.
+> * Once `super` is overwritten you need a backup or the stock firmware for your variant to go back. Make the backup
+>   in §3 first.
 > * **Play Integrity**: BASIC passes only through the GSI's own built-in integrity option; DEVICE and STRONG fail, so apps
 >   that require them will not run. Magisk modules do not help. See §9.
 > * Everything is done from a Windows PC. Linux works too; skip the Windows driver notes.
@@ -131,12 +131,14 @@ bootloader is unlocked.
 Build and install the Magisk modules from [UI_FIXES.md](UI_FIXES.md): punch-hole cutout, status bar and shade header,
 4×5 launcher grid, Private Compute Services crash, surfaceflinger log flood, Pixel Weather, battery tweaks.
 
-## 8. Calls (VoLTE) on LG U+ (Korea)
+## 8. Calls (VoLTE) on LG U+ (Korea) — reference, not applied
+
+The IMS patch was not applied in this guide. The notes below are what was found while researching it.
 
 The stock MediaTek IMS app (`com.mediatek.ims`), phone service (`MtkTeleService`) and MediaTek telephony
 framework live in `system`/`system_ext` and are replaced by the GSI. The vendor IMS daemons stay.
 
-* Settings → Treble settings → IMS features: install the MediaTek IMS APK, enable *Request IMS network*.
+* On TrebleDroid-based GSIs this is usually done in Settings → Treble settings → IMS features: install the MediaTek IMS APK, enable *Request IMS network*.
   Leave *Force 4G calling* off at first. Set the IMS app's battery use to unrestricted and reboot.
 * Stock APNs (all MCC 450 / MNC 06, IPv4/IPv6, no MVNO fields, also used by MVNO SIMs). Add them if missing:
 
@@ -158,6 +160,7 @@ framework live in `system`/`system_ext` and are replaced by the GSI. The vendor 
 | Area | Status |
 |---|---|
 | Play Integrity | **BASIC passes** when enabled with the GSI's own built-in Play Integrity option (EvoX settings). **DEVICE and STRONG fail**: the TEE (TrustKernel KeyMint) has no attestation key (`ensure_keybox failed`, -74) and refuses remote key provisioning. Modules (PlayIntegrityFork, TrickyStore) do not work. Details: UI_FIXES §5.8 |
+| VoLTE | Not applied (§8) |
 | Lost stock apps | MediaTek camera (GSI camera works through the vendor HAL), FM, Engineer Mode, scheduled power on/off, IR remote app, MiraVision, DuraSpeed |
 | GPS | MediaTek LPPe/assistance services are gone; first fix may be slower |
 | Battery | no problem: 0.55 %/h screen off, 83 % in deep Doze (UI_FIXES §5.7) |
@@ -173,4 +176,4 @@ fastboot flash init_boot_a init_boot_a.bin
 fastboot flash super super_full.img
 fastboot -w
 ```
-Without a `super` backup you need the stock firmware for your exact variant from the vendor.
+Without a `super` backup you need the stock firmware for your exact variant.
