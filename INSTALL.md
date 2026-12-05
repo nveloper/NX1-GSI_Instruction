@@ -1,6 +1,6 @@
 # BlueFox NX1: bootloader unlock → EvoX GSI → Magisk
 
-[한국어](INSTALL.ko.md)
+**English** | [한국어](INSTALL.ko.md)
 
 Step-by-step guide, reproduced on two NX1 units (US `B1USA` and EU `EEA` firmware) in December 2026.
 After this guide, apply the UI fixes in [README.md](README.md).

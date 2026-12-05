@@ -1,6 +1,8 @@
 # BlueFox NX1 — TrebleDroid GSI UI fixes (Magisk module)
 
-> Installing the GSI first: [INSTALL.md](INSTALL.md) (English) · [INSTALL.ko.md](INSTALL.ko.md) (한국어)
+**English** | [한국어](README.ko.md)
+
+> Installing the GSI first: [INSTALL.md](INSTALL.md)
 
 Reproducible, reboot-proof fixes for the **BlueFox NX1 (MediaTek Helio G85 / MT6768, 540×1168, density 269)** running an
 Android 17 TrebleDroid-based GSI (tested: EvoX). Everything is delivered as **one Magisk module** that installs
